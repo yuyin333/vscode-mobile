@@ -30,7 +30,7 @@
                     </Menu>
                 </template>
             </Dropdown>
-            <Button :size="size" class="dbutton" :icon="h(IonIcon, { icon: save })" type="primary"
+            <Button :size="size" class="dbutton" :icon="h(IonIcon, { icon: save })"
                 @click="onSave"><span>{{ t('save') }}</span></Button>
             <Button @click="start" :size="size" class="dbutton" :loading="codeRunning" :icon="h(IonIcon, { icon: play })">
                 <span>{{ t('run') }}</span></Button>
