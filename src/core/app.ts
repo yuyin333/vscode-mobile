@@ -10,6 +10,20 @@ import '@codingame/monaco-vscode-javascript-default-extension'
 import '@codingame/monaco-vscode-typescript-basics-default-extension'
 import '@codingame/monaco-vscode-json-default-extension'
 
+// 额外语言的「纯语法高亮」扩展（TextMate grammar + language-configuration）。
+// 这些是 VS Code 内置扩展的 codingame 移植版：workbench 的着色走 TextMate，
+// 所以必须用扩展方式注册；monaco 的 basic-languages（monarch）在这里是无效的
+// —— 它注册的 token provider 是给 standalone editor 用的，workbench 读不到。
+// 版本必须与 `vscode`（= @codingame/monaco-vscode-api）严格一致：版本漂移会装出
+// 第二份 api 实例，registerExtension 落进另一个实例，表现是「装了什么都没发生」。
+import '@codingame/monaco-vscode-css-default-extension'
+import '@codingame/monaco-vscode-html-default-extension'
+import '@codingame/monaco-vscode-markdown-basics-default-extension'
+import '@codingame/monaco-vscode-xml-default-extension'
+import '@codingame/monaco-vscode-java-default-extension'
+import '@codingame/monaco-vscode-sql-default-extension'
+import './features/kotlin'
+
 import '@codingame/monaco-vscode-theme-defaults-default-extension'
 import '@codingame/monaco-vscode-theme-seti-default-extension'
 import '@codingame/monaco-vscode-references-view-default-extension'
@@ -24,7 +38,6 @@ import './features/appAppearance'
 import './features/filesystem'
 import './features/customView'
 import './features/intellisense'
-import './features/highlight'
 import './features/draft'
 import './features/largeFileMode'
 import './features/debug'
