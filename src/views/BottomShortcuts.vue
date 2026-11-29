@@ -1,5 +1,5 @@
 <template >
-    <div @touchstart="updateInputBox" @click="resetFocus" v-show="show" class="main">
+    <div ref="rootEl" @touchstart="updateInputBox" @click="resetFocus" v-show="show" class="main">
         <div style="height: 100%;width: 140px;">
             <Space.Compact class="warp" size="middle" wrap>
                 <Button class="button" type="text" @click="test('0')" :icon="h(IonIcon, { icon: logoNodejs })"></Button>
@@ -30,7 +30,7 @@
     </div>
 </template>
 <script setup lang="ts">
-import { ref, computed, h, onMounted, onUnmounted } from "vue"
+import { ref, computed, h, onMounted, onUnmounted, watch, nextTick } from "vue"
 import { Button, Space, } from 'ant-design-vue'
 import { crop, chevronBack, chevronForward, chevronDown, newspaper, chevronUp, copy, logoNodejs, swapHorizontal } from 'ionicons/icons';
 import { IonIcon } from '@ionic/vue';
@@ -40,6 +40,7 @@ import { moveCursorByOffset, selection, copySelection, insertText2, execCommand 
 import { isEditorActive } from '../core/app'
 
 const currentInputBox = ref<HTMLElement>()
+const rootEl = ref<HTMLElement>()
 
 // isEditorActive() 读的是 document.activeElement，本身不是响应式的；
 // 直接放进 computed 只在挂载时算一次，之后永远为 false（符号条不显示）。
@@ -60,6 +61,8 @@ onMounted(() => {
 })
 onUnmounted(() => {
     document.removeEventListener('focusin', refreshEditorActive, true)
+    // 离开页面时清掉，避免下次进编辑器时工作区莫名其妙少了 80px
+    document.documentElement.style.setProperty('--autox-symbols-height', '0px')
 })
 
 const show = computed<boolean>(() => {
@@ -70,6 +73,15 @@ const show = computed<boolean>(() => {
     // 改为「有活动编辑器」即显示，仍受 enableBottomShortcuts 开关控制。
     return enableBottomShortcuts.value && hasActiveEditor.value
 })
+
+// 符号栏是 absolute 覆盖层，不占布局高度 —— 编辑器最后 80px 会被它盖住且点不到。
+// 把实际高度写进 --autox-symbols-height，由 HomePage 的 #container 减掉。
+watch(show, async (v) => {
+    await nextTick()
+    const h = v && rootEl.value ? rootEl.value.offsetHeight : 0
+    document.documentElement.style.setProperty('--autox-symbols-height', `${h}px`)
+}, { immediate: true })
+
 function updateInputBox() {
     currentInputBox.value = document.activeElement as HTMLElement
 }

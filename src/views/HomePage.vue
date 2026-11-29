@@ -72,7 +72,9 @@ onMounted(() => {
 <style scoped>
 #container {
   width: 100%;
-  height: 100%;
+  /* 符号栏（BottomShortcuts）是 absolute 覆盖层，高度由它自己写进
+     --autox-symbols-height；这里减掉，编辑器最后几行才不会被盖住点不到。 */
+  height: calc(100% - var(--autox-symbols-height, 0px));
   display: flex;
   flex-direction: column;
 }
