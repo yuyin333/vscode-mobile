@@ -221,4 +221,26 @@ function openFile() {
 .dbutton span {
     font-size: 0.5em;
 }
+
+/* ant-design-vue 的 default 按钮在 :hover / :focus 时会把文字与边框换成主色（蓝）。
+   手机触摸没有「鼠标移出」这回事，点过一次之后 hover / focus 会一直粘住，于是
+   「保存」看着像唯一的蓝色主按钮，与「编辑」「运行」不一致（用户实际报障）。
+   这里把交互态钉回默认灰：亮/暗两套，并用 :not(.ant-btn-primary) 排除调试运行中
+   那个故意用 primary 的按钮。scoped 属性选择器让特异性高于 ant 自带的
+   `.ant-btn-default:not(:disabled):hover`，不依赖样式表顺序。 */
+.dbutton:not(.ant-btn-primary):hover,
+.dbutton:not(.ant-btn-primary):focus,
+.dbutton:not(.ant-btn-primary):focus-visible,
+.dbutton:not(.ant-btn-primary):active {
+    color: var(--autox-btn-text, rgba(0, 0, 0, 0.88));
+    border-color: var(--autox-btn-border, #d9d9d9);
+}
+
+:global(html.dark) .dbutton:not(.ant-btn-primary):hover,
+:global(html.dark) .dbutton:not(.ant-btn-primary):focus,
+:global(html.dark) .dbutton:not(.ant-btn-primary):focus-visible,
+:global(html.dark) .dbutton:not(.ant-btn-primary):active {
+    color: var(--autox-btn-text, rgba(255, 255, 255, 0.85));
+    border-color: var(--autox-btn-border, #424242);
+}
 </style>
