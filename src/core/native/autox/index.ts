@@ -1,4 +1,4 @@
-import { FileSystemProvider, Uri, commands } from "vscode";
+import { FileSystemProvider, Uri, commands, workspace } from "vscode";
 import PluginManager from "./PluginManager";
 import getAutoxBridge, { } from "./bridge.d";
 import AutoxFileSystemProvider, { IAutoxFileSystem } from "./filesystem";
@@ -16,6 +16,36 @@ getAutoxBridge().then(async (autox) => {
     // 否则 VS Code 停在欢迎页 —— 没有编辑区可聚焦，点哪里都不会弹软键盘。
     autox.registerHandler('app.newFile', () => {
         void commands.executeCommand('workbench.action.files.newUntitledFile');
+    })
+    // 返回前先问「有没有未保存内容」，原生据此弹三态对话框（保存/不保存/取消）
+    autox.registerHandler('app.checkDirty', (_data, callback) => {
+        try {
+            const dirty = workspace.textDocuments.filter(d => d.isDirty)
+            const payload = JSON.stringify({
+                count: dirty.length,
+                names: dirty.map(d => d.fileName.split('/').pop() || d.fileName),
+                untitled: dirty.some(d => d.uri.scheme === 'untitled'),
+            })
+            callback && callback(payload)
+        } catch (e) {
+            console.warn('checkDirty failed:', e)
+            callback && callback(JSON.stringify({ count: 0, names: [], untitled: false }))
+        }
+    })
+    // 原生「保存并退出」：保存所有脏文档，回调里报结果
+    autox.registerHandler('app.saveAll', async (_data, callback) => {
+        const failed: string[] = []
+        for (const doc of workspace.textDocuments.filter(d => d.isDirty)) {
+            try {
+                // untitled 没有磁盘路径，save() 会弹另存对话框；这里先跳过并报告
+                if (doc.uri.scheme !== 'autox') { failed.push(doc.fileName); continue }
+                const ok = await doc.save()
+                if (!ok) failed.push(doc.fileName)
+            } catch (e) {
+                failed.push(doc.fileName)
+            }
+        }
+        callback && callback(failed.length ? 'fail:' + failed.join(',') : 'ok')
     })
     // 键盘遮挡高度（设备 px）：让工作区让位并把光标滚回可视区
     autox.registerHandler('app.onImeHeight', (data) => {

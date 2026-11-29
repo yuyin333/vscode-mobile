@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import { IonButton, toastController } from '@ionic/vue';
 import { checkDocument } from './app'
 import { rootPath } from './appConfigs'
+import { loadPlugin } from './native/autox'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { Modal } from 'ant-design-vue';
@@ -83,6 +84,47 @@ export async function copySelection() {
         duration: 1500,
     });
     await toast.present();
+}
+
+/** 全选当前文档（符号栏「全选」按钮） */
+export async function selectAllText() {
+    await vscode.commands.executeCommand('editor.action.selectAll')
+}
+
+interface ClipboardPlugin {
+    getClipboard(data?: string): Promise<string | undefined>
+}
+
+/**
+ * 粘贴。
+ *
+ * 不用 navigator.clipboard.readText()：Android WebView 里它要求用户激活 +
+ * 可能直接抛 NotAllowedError；也不可靠。改为走原生 ClipboardManager
+ * （AppController.getClipboard），拿不到再退浏览器 API。
+ */
+export async function pasteFromClipboard() {
+    let text: string | undefined
+    try {
+        const plugin = await loadPlugin<ClipboardPlugin>('AppController')
+        if (typeof plugin.getClipboard === 'function') {
+            text = await plugin.getClipboard()
+        }
+    } catch (e) {
+        console.warn('getClipboard 不可用:', e)
+    }
+    if (!text) {
+        try {
+            text = await navigator.clipboard?.readText()
+        } catch (e) {
+            console.warn('navigator.clipboard 不可用:', e)
+        }
+    }
+    if (!text) {
+        const toast = await toastController.create({ message: '剪贴板为空', duration: 1500 })
+        await toast.present()
+        return
+    }
+    await insertText2(text)
 }
 export async function openSettings() {
     await vscode.commands.executeCommand('workbench.action.openSettings');

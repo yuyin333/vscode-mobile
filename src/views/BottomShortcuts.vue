@@ -19,10 +19,12 @@
         </div>
         <div style="height: 100%;overflow: auto;flex: 1;">
             <Space.Compact class="warp" size="middle" wrap>
-                <!-- 触摸选区难定位时的兜底：整行/整词/全文，放在最前面保证不用横向滚动就能点到 -->
+                <!-- 高频操作放在最前面：不用横向滚动就能点到（真机最窄屏也够） -->
+                <Button class="button wide" type="text" @click="selectAll">全选</Button>
+                <Button class="button wide" type="text" @click="copySelection">复制</Button>
+                <Button class="button wide" type="text" @click="pasteFromClipboard">粘贴</Button>
                 <Button class="button" type="text" @click="selectLine">行</Button>
                 <Button class="button" type="text" @click="selectWord">词</Button>
-                <Button class="button" type="text" @click="selectAll">全</Button>
                 <Button @click="inputText(symbol.insertText)" class="button" v-for="(symbol, i) in symbols" :key="i"
                     type="text">{{ symbol.hint }}</Button>
             </Space.Compact>
@@ -36,7 +38,7 @@ import { crop, chevronBack, chevronForward, chevronDown, newspaper, chevronUp, c
 import { IonIcon } from '@ionic/vue';
 import * as vscode from 'vscode'
 import { enableBottomShortcuts, symbols } from '../core/appConfigs'
-import { moveCursorByOffset, selection, copySelection, insertText2, execCommand } from '../core/shortcutFunctions'
+import { moveCursorByOffset, selection, copySelection, insertText2, execCommand, selectAllText as selectAll, pasteFromClipboard } from '../core/shortcutFunctions'
 import { isEditorActive } from '../core/app'
 
 const currentInputBox = ref<HTMLElement>()
@@ -102,15 +104,13 @@ function inputText(str: string) {
 function test(t: string) {
     console.log(t);
 }
-// 触摸选区在 Monaco 上很难精确点到，提供整行/整词/全文三种兜底选择
+// 触摸选区在 Monaco 上很难精确点到，提供整行/整词两种兜底选择；
+// 全文选择直接用 shortcutFunctions.selectAllText（已作为 selectAll 导入）
 function selectLine() {
     return execCommand('expandLineSelection')
 }
 function selectWord() {
     return execCommand('editor.action.smartSelect.expand')
-}
-function selectAll() {
-    return execCommand('editor.action.selectAll')
 }
 </script>
 <style scoped>
@@ -131,5 +131,12 @@ function selectAll() {
     width: 35px;
     height: 40px;
     /* font-size: small; */
+}
+
+/* 全选/复制/粘贴是中文两字，35px 放不下会换行 */
+.button.wide {
+    width: auto;
+    min-width: 46px;
+    padding: 0 6px;
 }
 </style>../core/use_status/native_status../core/native/native_status

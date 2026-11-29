@@ -30,6 +30,8 @@
                     </Menu>
                 </template>
             </Dropdown>
+            <Button :size="size" class="dbutton" :icon="h(IonIcon, { icon: save })" type="primary"
+                @click="onSave"><span>{{ t('save') }}</span></Button>
             <Button @click="start" :size="size" class="dbutton" :loading="codeRunning" :icon="h(IonIcon, { icon: play })">
                 <span>{{ t('run') }}</span></Button>
             <Button v-if="debugUiEnabled && debugSupported" @click="toggleDebug" :size="size" class="dbutton"
@@ -43,8 +45,6 @@
                 @click="undo"><span>{{ t('undo') }}</span></Button>
             <Button :size="size" class="dbutton" :icon="h(IonIcon, { icon: arrowRedo })"
                 @click="redo"><span>{{ t('redo') }}</span></Button>
-            <Button :size="size" class="dbutton" @click="saveFile"
-                :icon="h(IonIcon, { icon: save })"><span>{{ t('save') }}</span></Button>
         </Space.Compact>
         <DebugPanel />
     </div>
@@ -60,7 +60,6 @@ import {
 import { enableTopToolbar, rootPath } from "../core/appConfigs";
 import type { SizeType } from "ant-design-vue/es/config-provider";
 import {
-    save as saveFile,
     undo, redo, gotoline, execCommand, find, commentLine, formatDocument,
 } from "../core/shortcutFunctions";
 import type { MenuProps } from "ant-design-vue";
@@ -125,6 +124,31 @@ const onEditMenuClick: MenuProps["onClick"] = async ({ key }) => {
     }
     console.log(`Click on item ${key}`);
 };
+/**
+ * 保存当前文档并给出反馈。
+ * 之前保存按钮放在工具栏最右，手机窄屏要横向滚动才看得到（用户反馈"没有保存按钮"），
+ * 现在移到「编辑」「运行」之间并做成主按钮。同时补上成功/失败提示 —— 静默保存
+ * 用户无法确认到底存没存。
+ */
+async function onSave() {
+    const doc = vscode.window.activeTextEditor?.document
+    if (!doc) {
+        message.warning('没有打开的编辑器')
+        return
+    }
+    if (doc.uri.scheme !== 'autox') {
+        message.warning('当前文档不是脚本文件，无法保存')
+        return
+    }
+    try {
+        const ok = await doc.save()
+        if (ok) message.success('已保存')
+        else message.error('保存失败')
+    } catch (e: any) {
+        message.error('保存失败：' + (e?.message ?? e))
+    }
+}
+
 async function start() {
     if (codeRunning.value) return
     const nativeApp = await getNativeApp()
