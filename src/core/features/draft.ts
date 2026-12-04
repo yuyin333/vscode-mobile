@@ -151,11 +151,18 @@ export async function flushAllDrafts(): Promise<void> {
 export async function discardAllDrafts(): Promise<void> {
   if (!plugin) return
   const pending: Promise<void>[] = []
+  const discarded: Array<[string, string]> = []
   for (const doc of vscode.workspace.textDocuments) {
     const path = draftPathOf(doc)
-    if (path) pending.push(clearDraftFor(path))
+    if (!path) continue
+    discarded.push([path, doc.getText()])
+    pending.push(clearDraftFor(path))
   }
   await Promise.all(pending)
+  // 清完后再登记丢弃时的内容：Activity 退到后台会触发 visibilitychange → flushAllDrafts，
+  // 那时文档仍是脏的，但内容没变，flush 里的 lastFlushed 判断会跳过它，
+  // 否则刚被丢弃的草稿会被原样写回去。
+  for (const [path, text] of discarded) lastFlushed.set(path, text)
 }
 
 // 与 features/intellisense 一致：import 即生效，由 core/app.ts 引入
