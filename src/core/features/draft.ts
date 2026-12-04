@@ -53,13 +53,35 @@ async function flush(path: string, content: string) {
   }
 }
 
+/**
+ * 清掉某文件的草稿。
+ *
+ * 只在「内容已经等于磁盘上的内容」时调用：撤销/重做回到已保存状态后，
+ * 之前落的草稿就成了过期内容，不清掉的话原生下次打开会误弹「恢复未保存的修改」，
+ * 用户选「恢复」还会把已经撤销掉的内容写回文件。
+ */
+async function clearDraftFor(path: string): Promise<void> {
+  cancelTimer(path)
+  lastFlushed.delete(path)
+  if (!plugin) return
+  try {
+    await plugin.clearDraft(JSON.stringify({ path }))
+  } catch (e) {
+    console.warn('clearDraft failed:', path, e)
+  }
+}
+
 function schedule(doc: vscode.TextDocument) {
   const path = draftPathOf(doc)
   if (!path) return
   cancelTimer(path)
   timers.set(path, setTimeout(() => {
     timers.delete(path)
-    if (!doc.isDirty) return
+    if (!doc.isDirty) {
+      // 撤销/重做把文档改回已保存状态（onDidSaveTextDocument 不会触发）
+      void clearDraftFor(path)
+      return
+    }
     void flush(path, doc.getText())
   }, DEBOUNCE_MS))
 }
@@ -95,6 +117,9 @@ export async function setupDraft(): Promise<void> {
     bridge.registerHandler('app.flushDrafts', (_data, callback) => {
       flushAllDrafts().finally(() => callback && callback('ok'))
     })
+    bridge.registerHandler('app.discardDrafts', (_data, callback) => {
+      discardAllDrafts().finally(() => callback && callback('ok'))
+    })
   }).catch(() => { })
 }
 
@@ -104,9 +129,31 @@ export async function flushAllDrafts(): Promise<void> {
   const pending: Promise<void>[] = []
   for (const doc of vscode.workspace.textDocuments) {
     const path = draftPathOf(doc)
-    if (!path || !doc.isDirty) continue
+    if (!path) continue
+    if (!doc.isDirty) {
+      // 与磁盘一致 = 没有需要兜底的内容。顺手清掉可能残留的旧草稿
+      // （用户可能刚撤销过，防抖还没来得及清），避免下次打开误弹恢复。
+      pending.push(clearDraftFor(path))
+      continue
+    }
     cancelTimer(path)
     pending.push(flush(path, doc.getText()))
+  }
+  await Promise.all(pending)
+}
+
+/**
+ * 用户明确选择「直接退出」（不保存）。
+ *
+ * 此时不能再给这些文件留草稿，否则下次打开又弹「恢复未保存的修改」，
+ * 与用户刚才的明确选择矛盾。崩溃/被杀场景仍由 flushAllDrafts 留下的草稿兜底。
+ */
+export async function discardAllDrafts(): Promise<void> {
+  if (!plugin) return
+  const pending: Promise<void>[] = []
+  for (const doc of vscode.workspace.textDocuments) {
+    const path = draftPathOf(doc)
+    if (path) pending.push(clearDraftFor(path))
   }
   await Promise.all(pending)
 }
